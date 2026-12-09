@@ -310,6 +310,25 @@ def test_exported_names_follow_star_reexports() -> None:
     assert exported_names(files.get, "node") == {"loadIdf", "saveIdf", "SaveOptions"}
 
 
+# The shared npm name is all re-exports of other packages: `@idfkit/idfkit/node` is one line,
+# `export * from '@idfkit/core/node';`. Reading only this package's own files found no names, and
+# every symbol a page showed from it was reported as not exported.
+FACADE = {
+    "package.json": json.dumps({"exports": {"./node": {"types": "./node.d.ts"}}}),
+    "node.d.ts": "export * from '@idfkit/core/node';\n",
+}
+
+
+def test_exported_names_follow_star_reexports_of_another_package() -> None:
+    other = {"@idfkit/core/node": {"loadIdf", "saveIdf"}}
+    assert exported_names(FACADE.get, "node", other.get) == {"loadIdf", "saveIdf"}
+
+
+def test_a_reexport_that_cannot_be_followed_is_unverified_not_missing() -> None:
+    assert exported_names(FACADE.get, "node") is None
+    assert exported_names(FACADE.get, "node", lambda module: None) is None
+
+
 def test_every_readme_and_the_teaching_page_are_read(tmp_path: Path) -> None:
     sources = FakeSources(
         {("idfkit/idfkit.com", "index.html"): MARKETING, ("idfkit/idfkit", "README.md"): "pip install idfkit\n"},

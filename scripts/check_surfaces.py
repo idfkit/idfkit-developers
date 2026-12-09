@@ -52,8 +52,9 @@ WHAT IS NOT CHECKABLE, STATED RATHER THAN IMPLIED
 * A Python symbol is checked against the installed ``idfkit`` only when that is the version a reader
   would receive. Otherwise it is reported as unverified, never as present.
 * A JavaScript symbol is looked up in the type declarations the named subpath exports, following
-  ``export * from`` into sibling declaration files. A name reached some other way is reported as
-  unverified, never as missing.
+  ``export * from`` into sibling declaration files and into other packages, each read at its
+  ``latest`` dist-tag. That second kind is all ``@idfkit/idfkit`` is. A name reached some other way,
+  or through a re-export that cannot be followed, is reported as unverified, never as missing.
 
 Usage::
 
@@ -329,10 +330,20 @@ class HttpRegistry:
     def pypi(self, package: str) -> dict[str, Any]:
         return self._json(f"https://pypi.org/pypi/{package}/json")
 
-    def npm_exports(self, package: str, version: str, subpath: str) -> set[str] | None:
+    def npm_exports(self, package: str, version: str, subpath: str, depth: int = 0) -> set[str] | None:
         tarball = (self.npm(package).get("versions", {}).get(version) or {}).get("dist", {}).get("tarball")
         if not tarball:
             return None
+
+        def other(module: str) -> set[str] | None:
+            # A re-exported package is read at its `latest` dist-tag: what a reader installing today
+            # receives, the same rule as for the package the instruction names.
+            name, rest = _split_module(module)
+            latest = (self.npm(name).get("dist-tags") or {}).get("latest")
+            if latest is None or depth >= MAX_REEXPORT_DEPTH:
+                return None
+            return self.npm_exports(name, latest, rest, depth + 1)
+
         with urllib.request.urlopen(tarball, timeout=60) as reply:  # noqa: S310
             data = reply.read()
         with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
@@ -343,7 +354,7 @@ class HttpRegistry:
                 extracted = archive.extractfile(member) if member else None
                 return extracted.read().decode("utf-8", "replace") if extracted else None
 
-            return exported_names(read, subpath)
+            return exported_names(read, subpath, other)
 
 
 _DECLARED = re.compile(
@@ -351,6 +362,10 @@ _DECLARED = re.compile(
 )
 _LISTED = re.compile(r"export\s+(?:type\s+)?\{([^}]*)\}")
 _STAR = re.compile(r"export\s+\*\s+from\s+['\"](\.[^'\"]+)['\"]")
+#: `export * from '@idfkit/core/node'`: a re-export of another package, which is all `@idfkit/idfkit` is.
+_STAR_PACKAGE = re.compile(r"export\s+\*\s+from\s+['\"]([^.'\"][^'\"]*)['\"]")
+#: How far one package's re-exports of another are followed before the names are called unknowable.
+MAX_REEXPORT_DEPTH = 3
 
 
 def _types_file(read: Any, subpath: str) -> str | None:
@@ -385,8 +400,13 @@ def _star_targets(current: str, text: str) -> list[str]:
     return targets
 
 
-def exported_names(read: Any, subpath: str) -> set[str] | None:
-    """The names a package's *subpath* exports, from its type declarations. None when unknowable."""
+def exported_names(read: Any, subpath: str, other: Any = None) -> set[str] | None:
+    """The names a package's *subpath* exports, from its type declarations. None when unknowable.
+
+    *other* maps a module of another package, such as ``@idfkit/core/node``, to the names it exports,
+    or to None. A re-export of another package that cannot be followed makes the whole set unknowable,
+    so a name reached through it is reported as unverified and never as missing.
+    """
     types = _types_file(read, subpath)
     if types is None:
         return None
@@ -400,6 +420,11 @@ def exported_names(read: Any, subpath: str) -> set[str] | None:
         if text is not None:
             names |= _names_in(text)
             pending += _star_targets(current, text)
+            for module in _STAR_PACKAGE.findall(text):
+                reexported = other(module) if other is not None else None
+                if reexported is None:
+                    return None
+                names |= reexported
     return names
 
 
