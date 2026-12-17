@@ -1,0 +1,23 @@
+{
+  "pages": {
+    "getting-started/core-tutorial/": {
+      "status": "changed",
+      "added": 0,
+      "changed": 2,
+      "removed": 0
+    },
+    "how-to/preserve-formatting/": {
+      "status": "changed",
+      "added": 0,
+      "changed": 1,
+      "removed": 0
+    },
+    "how-to/use-threads/": {
+      "status": "changed",
+      "added": 0,
+      "changed": 1,
+      "removed": 0
+    }
+  },
+  "removed": []
+}
