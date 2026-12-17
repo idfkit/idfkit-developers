@@ -9,7 +9,7 @@ model = load_epjson("model.epJSON", preserve_formatting=True)
 
 write_epjson(model) == Path("model.epJSON").read_text()  # True, while nothing has changed
 
-model.removeidfobject(model["Zone"]["Perimeter_ZN_1"])
+model.remove(model["Zone"]["Perimeter_ZN_1"])
 
 # Any change at all falls the WHOLE document back to ordinary formatted output.
 # The object notation has no statements, so there is nothing to anchor one

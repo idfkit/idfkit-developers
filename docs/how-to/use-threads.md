@@ -44,7 +44,7 @@ a document, and the last column is what to do with it.
 
 Reading includes writing a file (`write_idf`, `write_epjson`), validating, copying, following
 references (`get_referencing`), attribute reads, and evaluating schedules. Changing includes
-`add`, `removeidfobject`, `rename`, and assigning to any field.
+`add`, `remove`, `rename`, and assigning to any field.
 
 A document changed by two threads at once does not fail reliably. Sometimes a reader raises
 `RuntimeError: dictionary changed size during iteration`, or the reference graph raises
