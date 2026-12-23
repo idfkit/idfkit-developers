@@ -34,20 +34,22 @@ Both libraries generate types from the epJSON schema, and the parity ledger
 records the capability as [complete in TypeScript and partial in
 Python](parity.md#generated-object-types). Two things differ.
 
-**Coverage.** Both cover every supported release. The TypeScript maps are
-emitted per version and installed per version. The Python stubs carry every
-release in one set: the latest is what a document is typed as, and each older
-release has its own document type, `IDFDocumentV9_4` and so on, which a model is
-given with `as_version` after a run-time check of its version.
+**Coverage.** Both now type a model as its own release. Python ships one
+document type per release in `idfkit.versioned`, from `IDFDocumentV8_9` to
+`IDFDocumentV26_2`, so a model typed as 9.4 gets 9.4 field names and choice
+lists in the editor, and a 26.2 field on it is a type error. The TypeScript maps
+are emitted per version too, one package each.
 
-**Application.** Python's stubs apply implicitly to every document, as the
-latest release; a model of an older one is typed as such only when the caller
-says so, and a model whose release the code does not know is typed with
-`AnyIDFDocument`, which offers only the object types and fields every release
-has. TypeScript's are opt-in by construction: an unparameterised document stays
-untyped, which is what version-generic code needs. Python's version-generic
-code stays typed, at the price of seeing less; see
-[why code for any release sees less](typing-across-releases.md).
+**Application.** TypeScript's types are opt-in by construction: an
+unparameterised document stays untyped, which is what version-generic code
+needs. Python's never leave a document untyped. A loaded model is an
+`AnyIDFDocument`, typed with the fields every supported release shares, until
+you name its release with `as_type=`, `since=` or `before=` on the loader, or
+with `as_version()`. A field only some releases have is a type error on it, so
+version-generic code is held to what every release can do. `new_document()`
+with no type is typed as the latest release.
+[Why code for any release sees less](typing-across-releases.md) gives the
+reasoning behind the Python side.
 
 The runtime story differs on reads. Both libraries refuse a misspelled field
 name when you write one: Python raises `InvalidFieldError` and TypeScript
@@ -57,9 +59,13 @@ as well. In TypeScript a name with no accessor behind it is simply `undefined`,
 and nothing distinguishes a typo from a field the file left unset.
 Parameterizing the document turns that read into a compile error, which is the
 practical argument for passing the `TypeMap` even in a codebase that is
-otherwise loosely typed. In Python the stubs make a misspelled read a type
-error as well, on every typed object, so the run-time error is the second line
-of defence rather than the first.
+otherwise loosely typed.
+
+Before run time, both catch the typo by default where the types apply. In
+TypeScript that takes the type map passed to the document. In Python a typed
+object, one taken from `doc["Zone"]` or `doc.zones`, turns `zone.celing_height`
+into a type error, read or written; a plain `IDFObject` from `doc.add()` or
+`get_collection()` accepts any name.
 
 ## It costs nothing, installed or not
 
@@ -127,3 +133,10 @@ npx tsc -p tsconfig.test.json
 That is why it is a separate, non-optional step in
 [CONTRIBUTING](https://github.com/idfkit/idfkit-js/blob/main/CONTRIBUTING.md)
 and a separate job in CI.
+
+## See also
+
+- [Why code for any release sees less](typing-across-releases.md) for the
+  design of the Python stubs across releases
+- [How to check idfkit code with pyright and `idfkit check`](../how-to/check-idfkit-code.md)
+  for the Python checks that correspond to `tsc` here

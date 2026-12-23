@@ -20,7 +20,7 @@ version = "0.0.0"
 description = "The unified idfkit documentation site"
 requires-python = ">=3.12"
 dependencies = [
-    "idfkit==1.2.0",
+    "idfkit==1.4.0",
 ]
 
 [tool.uv]
@@ -88,7 +88,7 @@ level = "governance-2026.22"
 # TypeScript reference is generated from, published together so the two always describe the same
 # commit. Read by scripts/sync_js_artifacts.py and docs/hooks/typedoc_shim.py.
 [tool.idfkit.docs]
-level = "docs-2026.8"
+level = "docs-2026.9"
 
 # Library level the Python half of the site renders from, as an exact version on the package
 # index. New in feature 003. Two things read it, and they must agree: mkdocstrings generates the
@@ -96,7 +96,7 @@ level = "docs-2026.8"
 # four weather-browser files out of the same one. Pinning it is what keeps the reference and the
 # assets on a page describing the same version of the library.
 [tool.idfkit.library]
-level = "1.2.0"
+level = "1.4.0"
 
 [tool.pyright]
 pythonVersion = "3.12"

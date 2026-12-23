@@ -310,6 +310,25 @@ def test_exported_names_follow_star_reexports() -> None:
     assert exported_names(files.get, "node") == {"loadIdf", "saveIdf", "SaveOptions"}
 
 
+# The shared npm name is all re-exports of other packages: `@idfkit/idfkit/node` is one line,
+# `export * from '@idfkit/core/node';`. Reading only this package's own files found no names, and
+# every symbol a page showed from it was reported as not exported.
+FACADE = {
+    "package.json": json.dumps({"exports": {"./node": {"types": "./node.d.ts"}}}),
+    "node.d.ts": "export * from '@idfkit/core/node';\n",
+}
+
+
+def test_exported_names_follow_star_reexports_of_another_package() -> None:
+    other = {"@idfkit/core/node": {"loadIdf", "saveIdf"}}
+    assert exported_names(FACADE.get, "node", other.get) == {"loadIdf", "saveIdf"}
+
+
+def test_a_reexport_that_cannot_be_followed_is_unverified_not_missing() -> None:
+    assert exported_names(FACADE.get, "node") is None
+    assert exported_names(FACADE.get, "node", lambda module: None) is None
+
+
 def test_every_readme_and_the_teaching_page_are_read(tmp_path: Path) -> None:
     sources = FakeSources(
         {("idfkit/idfkit.com", "index.html"): MARKETING, ("idfkit/idfkit", "README.md"): "pip install idfkit\n"},
@@ -350,3 +369,24 @@ def test_an_unknown_status_fails(surface: Surface, tmp_path: Path) -> None:
         "t",
     )
     assert run(register, FakeWeb({}), FakeSources({}), FakeRegistry(), tmp_path, "a").exit_code == 1
+
+
+def test_the_declared_level_is_read_from_the_checkout_declared_at_names(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # surfaces.yml passes a checkout of the latest site release: the live site is held to what was
+    # released, so a level merged to main but not yet released is not a failure.
+    import check_surfaces
+
+    seen: list[Path] = []
+
+    def fake_run(register: Any, web: Any, sources: Any, registry: Any, root: Path, half: str) -> Any:
+        seen.append(root)
+        return check_surfaces.Report()
+
+    monkeypatch.setattr(check_surfaces, "load_register", lambda *_: _register())
+    monkeypatch.setattr(check_surfaces, "run", fake_run)
+    released = _site(tmp_path, "1.2.0")
+    assert check_surfaces.main(["--half", "a", "--declared-at", str(released)]) == 0
+    assert check_surfaces.main(["--half", "a"]) == 0
+    assert seen == [released, check_surfaces.REPO_ROOT]

@@ -11,7 +11,10 @@ HALF A, THE DOCUMENTATION HOSTS. Landable immediately.
 * A host recorded as ``serving`` must put a level in front of the reader, and that level must be the
   one the register points at for the consumer that publishes it (FR-030). For
   ``developers.idfkit.com`` that is ``[tool.idfkit.library] level`` in this repository, which
-  ``docs/hooks/pinned_levels.py`` writes onto every page.
+  ``docs/hooks/pinned_levels.py`` writes onto every page, read from the checkout ``--declared-at``
+  names. The site is published from ``site-YYYY.N`` releases, never from a merge, so surfaces.yml
+  passes a checkout of the latest release: a level merged to ``main`` and not yet released is due,
+  not wrong. Without the option the declaration is read from this checkout.
 * A host that cannot be reached is reported as UNREACHABLE, never as a pass. Not-checked is not the
   same as clean, on the principle that keeps ``unreachable`` apart from ``strangers`` in the sweep.
 
@@ -49,8 +52,9 @@ WHAT IS NOT CHECKABLE, STATED RATHER THAN IMPLIED
 * A Python symbol is checked against the installed ``idfkit`` only when that is the version a reader
   would receive. Otherwise it is reported as unverified, never as present.
 * A JavaScript symbol is looked up in the type declarations the named subpath exports, following
-  ``export * from`` into sibling declaration files. A name reached some other way is reported as
-  unverified, never as missing.
+  ``export * from`` into sibling declaration files and into other packages, each read at its
+  ``latest`` dist-tag. That second kind is all ``@idfkit/idfkit`` is. A name reached some other way,
+  or through a re-export that cannot be followed, is reported as unverified, never as missing.
 
 Usage::
 
@@ -90,7 +94,8 @@ from _governance_source import read_pinned
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PYPROJECT_PATH = REPO_ROOT / "pyproject.toml"
 REGISTER_RELATIVE = Path("governance") / "consumers.toml"
-#: The consumer id of this repository in the register. Its levels are read from this checkout.
+#: The consumer id of this repository in the register. Its levels are read from the checkout
+#: ``--declared-at`` names (surfaces.yml passes the latest site release), this one by default.
 THIS_CONSUMER = "idfkit-developers"
 
 PERMANENT = frozenset({301, 308})
@@ -325,10 +330,20 @@ class HttpRegistry:
     def pypi(self, package: str) -> dict[str, Any]:
         return self._json(f"https://pypi.org/pypi/{package}/json")
 
-    def npm_exports(self, package: str, version: str, subpath: str) -> set[str] | None:
+    def npm_exports(self, package: str, version: str, subpath: str, depth: int = 0) -> set[str] | None:
         tarball = (self.npm(package).get("versions", {}).get(version) or {}).get("dist", {}).get("tarball")
         if not tarball:
             return None
+
+        def other(module: str) -> set[str] | None:
+            # A re-exported package is read at its `latest` dist-tag: what a reader installing today
+            # receives, the same rule as for the package the instruction names.
+            name, rest = _split_module(module)
+            latest = (self.npm(name).get("dist-tags") or {}).get("latest")
+            if latest is None or depth >= MAX_REEXPORT_DEPTH:
+                return None
+            return self.npm_exports(name, latest, rest, depth + 1)
+
         with urllib.request.urlopen(tarball, timeout=60) as reply:  # noqa: S310
             data = reply.read()
         with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
@@ -339,7 +354,7 @@ class HttpRegistry:
                 extracted = archive.extractfile(member) if member else None
                 return extracted.read().decode("utf-8", "replace") if extracted else None
 
-            return exported_names(read, subpath)
+            return exported_names(read, subpath, other)
 
 
 _DECLARED = re.compile(
@@ -347,6 +362,10 @@ _DECLARED = re.compile(
 )
 _LISTED = re.compile(r"export\s+(?:type\s+)?\{([^}]*)\}")
 _STAR = re.compile(r"export\s+\*\s+from\s+['\"](\.[^'\"]+)['\"]")
+#: `export * from '@idfkit/core/node'`: a re-export of another package, which is all `@idfkit/idfkit` is.
+_STAR_PACKAGE = re.compile(r"export\s+\*\s+from\s+['\"]([^.'\"][^'\"]*)['\"]")
+#: How far one package's re-exports of another are followed before the names are called unknowable.
+MAX_REEXPORT_DEPTH = 3
 
 
 def _types_file(read: Any, subpath: str) -> str | None:
@@ -381,8 +400,13 @@ def _star_targets(current: str, text: str) -> list[str]:
     return targets
 
 
-def exported_names(read: Any, subpath: str) -> set[str] | None:
-    """The names a package's *subpath* exports, from its type declarations. None when unknowable."""
+def exported_names(read: Any, subpath: str, other: Any = None) -> set[str] | None:
+    """The names a package's *subpath* exports, from its type declarations. None when unknowable.
+
+    *other* maps a module of another package, such as ``@idfkit/core/node``, to the names it exports,
+    or to None. A re-export of another package that cannot be followed makes the whole set unknowable,
+    so a name reached through it is reported as unverified and never as missing.
+    """
     types = _types_file(read, subpath)
     if types is None:
         return None
@@ -396,6 +420,11 @@ def exported_names(read: Any, subpath: str) -> set[str] | None:
         if text is not None:
             names |= _names_in(text)
             pending += _star_targets(current, text)
+            for module in _STAR_PACKAGE.findall(text):
+                reexported = other(module) if other is not None else None
+                if reexported is None:
+                    return None
+                names |= reexported
     return names
 
 
@@ -568,7 +597,7 @@ def check_serving(surface: Surface, web: Web, register: Register, root: Path) ->
             Finding(
                 surface.host,
                 f"states idfkit {', '.join(sorted(set(stated)))} and {publisher.id} declares {declared}. The published "
-                "site describes a level the repository no longer declares; deploy it, or correct the declaration.",
+                "site describes a level its release does not declare; deploy that release, or correct the declaration.",
             )
         ]
     return []
@@ -806,11 +835,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--conformance-dir", type=Path, help="an idfkit-conformance checkout with its tags")
     parser.add_argument("--workspace", type=Path, help="read instructions from sibling checkouts instead of GitHub")
     parser.add_argument("--half", choices=["a", "b", "both"], default="both")
+    parser.add_argument(
+        "--declared-at",
+        type=Path,
+        default=REPO_ROOT,
+        help="a checkout of this repository whose declared levels the live site must state; "
+        "surfaces.yml passes the latest site release (default: this checkout)",
+    )
     args = parser.parse_args(argv)
 
     register = load_register(args.register, args.conformance_dir)
     sources: Sources = WorkspaceSources(args.workspace) if args.workspace else GitHubSources()
-    report = run(register, UrllibWeb(), sources, HttpRegistry(), REPO_ROOT, args.half)
+    report = run(register, UrllibWeb(), sources, HttpRegistry(), args.declared_at, args.half)
 
     print(f"surface check against {register.description}")
     for passed in report.passed:

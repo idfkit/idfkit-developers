@@ -4,8 +4,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from idfkit import load_idf
-from idfkit.document import AnyIDFDocument
-from idfkit.versioned import IDFDocumentV9_4, as_version
+from idfkit.versioned import AnyIDFDocument, IDFDocumentV9_4
 
 if TYPE_CHECKING:
     # The object classes exist only in the stubs: import them for the type checker alone.
@@ -26,6 +25,6 @@ def tall_zones(doc: AnyIDFDocument, minimum: float) -> list[str]:
     return [zone.name for zone in doc["Zone"] if (ceiling_height(zone) or 0.0) >= minimum]
 
 
-ceiling_height(load_idf("model.idf")["Zone"]["Office"])  # a latest-release Zone
-ceiling_height(as_version(load_idf("legacy.idf"), IDFDocumentV9_4)["Zone"]["Office"])  # a 9.4 zone
+ceiling_height(load_idf("model.idf")["Zone"]["Office"])  # an AnyZone, from a model of any release
+ceiling_height(load_idf("legacy.idf", as_type=IDFDocumentV9_4)["Zone"]["Office"])  # a 9.4 zone
 # --8<-- [end:example]

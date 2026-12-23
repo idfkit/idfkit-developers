@@ -25,8 +25,8 @@ def describe(zone: Zone) -> str:
 
 # --8<-- [start:zones]
 model = new_document()
-model.add("Zone", "Office", ceiling_height=2.7)
-model.add("Zone", "Lobby", ceiling_height=4.0)
+model.zones.add("Office", ceiling_height=2.7)
+model.zones.add("Lobby", ceiling_height=4.0)
 
 for zone in model.zones:
     print(describe(zone))

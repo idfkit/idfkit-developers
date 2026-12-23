@@ -42,9 +42,8 @@ typeCheckingMode = "strict"
 Strict mode makes pyright report everything it is unsure about, which is what
 we want while we learn what it can see.
 
-The pyright output on this page was captured with pyright 1.1.414. Run
-`uv run pyright --version` to see yours; with another version the wording of
-some messages may differ slightly.
+With another version of pyright or idfkit than the one this page was written
+with, the wording of some messages may differ slightly.
 
 ## Step 2: Write the script
 
@@ -58,7 +57,10 @@ docs/snippets/tutorials/typed-script.py:save
 --8<--
 ```
 
-Notice the `if TYPE_CHECKING:` block. `Zone` is a class that exists only for
+Notice that we create each zone with `model.zones.add(...)`. The collection
+knows the fields of a `Zone`, so pyright checks the keyword arguments we pass.
+
+Notice also the `if TYPE_CHECKING:` block. `Zone` is a class that exists only for
 the type checker, so we import it there and nowhere else; the line
 `from __future__ import annotations` lets us use it in the signature of
 `describe` without Python ever looking it up.
@@ -111,7 +113,7 @@ Pyright now reports two informations, one per `reveal_type`:
 
 ```text
 offices.py:23:13 - information: Type of "office" is "Zone"
-offices.py:24:13 - information: Type of "office.zone_inside_convection_algorithm" is "Literal['', 'ASTMC1340', 'AdaptiveConvectionAlgorithm', 'CeilingDiffuser', 'Simple', 'TARP', 'TrombeWall'] | None"
+offices.py:24:13 - information: Type of "office.zone_inside_convection_algorithm" is "Literal['ASTMC1340', 'AdaptiveConvectionAlgorithm', 'CeilingDiffuser', 'Simple', 'TARP', 'TrombeWall'] | None"
 ```
 
 Notice that pyright knows `office` is a `Zone`, although we never annotated it,
@@ -134,13 +136,13 @@ uv run pyright offices.py
 Pyright stops at the typo:
 
 ```text
-offices.py:12:41 - error: Argument of type "Literal['ceilng_height']" cannot be assigned to parameter "key" of type "Never" in function "__getattr__"
-    Type "Literal['ceilng_height']" is not assignable to type "Never" (reportArgumentType)
+offices.py:12:41 - error: Argument of type "Literal['ceilng_height']" cannot be assigned to parameter "key" of type "_NotAFieldOfThisObjectType" in function "__getattr__"
+    "Literal['ceilng_height']" is not assignable to "_NotAFieldOfThisObjectType" (reportArgumentType)
 1 error, 0 warnings, 0 informations
 ```
 
-The wording is indirect, but the error points at the misspelled name, and it
-does so without running anything. If we ran the script instead, it would stop
+The wording is indirect, but the error points at the misspelled name, says it
+is not a field of this object type, and does so without running anything. If we ran the script instead, it would stop
 at the same line with `InvalidFieldError: Invalid field 'ceilng_height' for
 object type 'Zone'`.
 
@@ -151,7 +153,7 @@ Put the `i` back and run pyright once more. It reports `0 errors` again.
 Add this line directly after `office = model["Zone"]["Office"]`:
 
 ```python
-office.zone_inside_convection_algorithm = "Tarp"
+office.zone_inside_convection_algorithm = "Adaptive"
 ```
 
 Run pyright:
@@ -160,17 +162,18 @@ Run pyright:
 uv run pyright offices.py
 ```
 
-The error begins like this. It lists the values the field accepts, and `"Tarp"`
-is not among them:
+The error begins like this. It lists the values the field accepts, and
+`"Adaptive"` is not among them:
 
 ```text
 offices.py:23:43 - error: Cannot assign to attribute "zone_inside_convection_algorithm" for class "Zone"
-    Type "Literal['Tarp']" is not assignable to type "Literal['', 'ASTMC1340', 'AdaptiveConvectionAlgorithm', 'CeilingDiffuser', 'Simple', 'TARP', 'TrombeWall'] | None"
+    Type "Literal['Adaptive']" is not assignable to type "Literal['ASTMC1340', 'AdaptiveConvectionAlgorithm', 'CeilingDiffuser', 'Simple', 'TARP', 'TrombeWall'] | None"
 ```
 
-This mistake matters more than the last one. Python does not reject the
-assignment when the script runs: the model would be saved with `Tarp` in it,
-and only EnergyPlus would complain, much later. Change the value to `"TARP"`,
+If we ran the script instead, it would stop at this line with
+`ValidationFailedError`, which lists the allowed values in the same way. The
+difference is when we find out: pyright reports the line without running the
+script, and so does the editor, while we type it. Change the value to `"TARP"`,
 so the two lines read:
 
 ```python
@@ -194,15 +197,18 @@ zone: its ceiling height is `2.7`, and its inside convection algorithm is now
 ## What we built
 
 We have a script that pyright checks in strict mode, a typed function that takes
-a `Zone`, and two mistakes caught before the model was ever run. Every model in
+a `Zone`, and two mistakes caught before the script was ever run. The model in
 this script was created with `new_document()`, so it is typed for the latest
-EnergyPlus release.
+EnergyPlus release. A model loaded from a file is typed differently, because
+its release is known only once the file is read.
 
 Next:
 
 - To check a whole package and run the check in CI, see
   [how to check idfkit code with pyright and `idfkit check`](../how-to/check-idfkit-code.md).
-- To write functions that take models from older EnergyPlus releases, see
+- To type a model loaded from a file for the release it is in, see
+  [how to type a model for its EnergyPlus version](../how-to/type-a-model-for-its-version.md).
+- To write functions that take models of whatever release a caller loads, see
   [how to write code for any EnergyPlus version](../how-to/write-code-for-any-energyplus-version.md).
-- To understand why some names are type errors on older models, read
+- To understand why some names are type errors on a loaded model, read
   [why code for any release sees less](../explanation/typing-across-releases.md).

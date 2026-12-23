@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 # --8<-- [start:example]
-from idfkit.document import AnyIDFDocument
+from idfkit.versioned import AnyIDFDocument
 
 
 def space_names(doc: AnyIDFDocument) -> list[str]:
