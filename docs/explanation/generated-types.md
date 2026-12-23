@@ -48,6 +48,8 @@ you name its release with `as_type=`, `since=` or `before=` on the loader, or
 with `as_version()`. A field only some releases have is a type error on it, so
 version-generic code is held to what every release can do. `new_document()`
 with no type is typed as the latest release.
+[Why code for any release sees less](typing-across-releases.md) gives the
+reasoning behind the Python side.
 
 The runtime story differs on reads. Both libraries refuse a misspelled field
 name when you write one: Python raises `InvalidFieldError` and TypeScript
@@ -131,3 +133,10 @@ npx tsc -p tsconfig.test.json
 That is why it is a separate, non-optional step in
 [CONTRIBUTING](https://github.com/idfkit/idfkit-js/blob/main/CONTRIBUTING.md)
 and a separate job in CI.
+
+## See also
+
+- [Why code for any release sees less](typing-across-releases.md) for the
+  design of the Python stubs across releases
+- [How to check idfkit code with pyright and `idfkit check`](../how-to/check-idfkit-code.md)
+  for the Python checks that correspond to `tsc` here
