@@ -610,11 +610,11 @@ wheels = [
 
 [[package]]
 name = "idfkit"
-version = "1.4.0"
+version = "1.4.1"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/8d/78/56e5490e0897f35b8a665497213529fd5ab7bc63c955ce03b42d4db60479/idfkit-1.4.0.tar.gz", hash = "sha256:dd128c28c439dbbecafd927340d4b092cfbdf9d1ec39c8832a0bf5a500763dc0", size = 17358641, upload-time = "2026-12-17T19:17:13.957Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b1/1b/2bae842f406319a749f0973866a56df9c6d0a42f5d40d6d60482dfe442f2/idfkit-1.4.1.tar.gz", hash = "sha256:074c0790124d2c7282c7e18dc7a026ca104d1e6a5d6bc7aa065fa687e2806dee", size = 17360866, upload-time = "2026-12-18T14:35:23.421Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b4/4c/ac8e852c5faed9cc49de994fea6b698a90262874d43df2e6e093bf3696d4/idfkit-1.4.0-py3-none-any.whl", hash = "sha256:67d741e9d6715edc518fb08bd56f01d4e59bfc5733881081acb47724aa3fdda4", size = 16514227, upload-time = "2026-12-17T19:17:17.709Z" },
+    { url = "https://files.pythonhosted.org/packages/15/60/e344a1027a7ead28efc96cfa8120a35e0b555950545f232bb3999a57e36a/idfkit-1.4.1-py3-none-any.whl", hash = "sha256:fbb7eb2b7fb26ddfeb1ac7fc13a7ec560bc2c33e7ed3232e196c45161aa0ff86", size = 16515836, upload-time = "2026-12-18T14:35:26.593Z" },
 ]
 
 [[package]]
@@ -642,7 +642,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "idfkit", specifier = "==1.4.0" }]
+requires-dist = [{ name = "idfkit", specifier = "==1.4.1" }]
 
 [package.metadata.requires-dev]
 dev = [
