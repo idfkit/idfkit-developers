@@ -55,6 +55,12 @@ has a document type in `idfkit.versioned`, from `IDFDocumentV8_9` to
 - On a release-typed document, an object type or field that release lacks is a
   type error, so code written for 23.2 cannot reach a 24.1 field by accident.
 
+For the steps, see how to
+[type a model for its EnergyPlus version](../how-to/type-a-model-for-its-version.md),
+write code for [any version](../how-to/write-code-for-any-energyplus-version.md)
+or [a range of versions](../how-to/write-code-for-a-range-of-releases.md), and
+[check the code with pyright and `idfkit check`](../how-to/check-idfkit-code.md).
+
 ## Strict Field Access
 
 By default, accessing a misspelled field name raises an `InvalidFieldError`.
@@ -168,3 +174,5 @@ including "Since: 24.2.0". On a document typed for an earlier release, such as
 - [Version Compatibility](version-compatibility.md) — static linting for cross-version issues
 - [API Reference: Document](../api/document.md) — full `IDFDocument` API
 - [Build your first model](../tutorials/first-model.md) — build a model from scratch
+- [Build a type-checked script](../tutorials/typed-script.md): set up pyright and watch it catch two mistakes
+- [Why code for any release sees less](../explanation/typing-across-releases.md): why a loaded model is offered only what every release has

@@ -34,7 +34,7 @@ print(len(doc["Zone"]))  # 15
 | Scheme | Zones per floor | Description |
 |--------|-----------------|-------------|
 | `BY_STOREY` | 1 | One zone per floor (default). |
-| `CORE_PERIMETER` | 5 | Four orientation-based perimeter zones plus an interior core zone. |
+| `CORE_PERIMETER` | One per footprint edge, plus 1 | One perimeter zone per footprint edge plus an interior core zone: 5 for a rectangle, 7 for an L, 9 for a U or T, 13 for an H. |
 | `CUSTOM` | User-defined | Caller supplies named zone polygons via `custom_zones`. |
 
 ### By Storey (default)
@@ -58,9 +58,27 @@ print(len(doc["Zone"]))  # 2
 
 ### Core-Perimeter
 
-Splits each floor into four perimeter zones (North, East, South, West)
-and one interior core zone.  The perimeter depth defaults to **4.57 m
-(15 ft)** per ASHRAE 90.1 Appendix G and the DOE prototype buildings.
+Splits each floor into one perimeter zone per footprint edge and one
+interior core zone.  The core is the footprint inset by the perimeter
+depth, which defaults to **4.57 m (15 ft)** per ASHRAE 90.1 Appendix G and
+the DOE prototype buildings.
+
+Convex and concave footprints are split the same way.  A rectangle gets
+four perimeter zones (North, East, South, West); the L-, U-, H- and
+T-shaped footprints from the [footprint helpers](#footprint-helpers) get
+one per edge:
+
+| Footprint | Perimeter zones | Zones per floor (with the core) |
+|-----------|-----------------|---------------------------------|
+| Rectangle | 4 | 5 |
+| L | 6 | 7 |
+| U or T | 8 | 9 |
+| H | 12 | 13 |
+
+Perimeter zones are named by the direction their edge faces.  When one
+direction has a single edge the zone is `Perimeter_North`; when several
+edges face one way they are numbered `Perimeter_North_1`,
+`Perimeter_North_2` and so on.
 
 ```python
 from idfkit import new_document, create_block, ZoningScheme
@@ -99,9 +117,21 @@ create_block(
 ```
 
 !!! note
-    When the footprint is too small for the requested perimeter depth
-    (i.e. the inradius is less than 0.5 m after insetting), zoning
-    automatically falls back to a single zone per floor.
+    When the perimeter depth leaves no single core inside the footprint,
+    the story stays one zone and a `UserWarning` says so.  That happens
+    when a wing is narrower than twice the perimeter depth, or when the
+    core would split in two (a narrow H crossbar, for example).  To get
+    perimeter zones, lower `perimeter_depth`, or pass your own zones with
+    `ZoningScheme.CUSTOM`.
+
+!!! tip "Changed in idfkit 1.4.1"
+    Before idfkit 1.4.1, `CORE_PERIMETER` gave L-, U-, H- and T-shaped
+    footprints one zone per story, with no warning.  They now get a core
+    and one perimeter zone per edge, so their zone names and counts
+    change.  Rectangles and other convex footprints get the same zones as
+    before.  If a workflow depends on the old one-zone-per-story output,
+    build those blocks with `ZoningScheme.BY_STOREY`, which gives the same
+    zones without the warning.
 
 ### Custom Zoning
 
@@ -327,11 +357,14 @@ doc = new_document()
 create_block(
     doc,
     name="L-Wing",
-    footprint=footprint_l_shape(40, 10, 15, 20),
+    footprint=footprint_l_shape(40, 15, 15, 15),
     floor_to_floor=3.5,
     num_stories=2,
     zoning=ZoningScheme.CORE_PERIMETER,
 )
+
+# 2 stories × 7 zones (6 perimeter + 1 core) = 14 zones
+print(len(doc["Zone"]))  # 14
 ```
 
 ## ZonedBlock (Describe-then-Apply)

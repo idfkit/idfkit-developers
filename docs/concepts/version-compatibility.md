@@ -439,3 +439,5 @@ for (obj_type, field), removed in diff.removed_choices.items():
   why holding several versions at once is cheap
 - [Type safety](type-safety.md) for catching the same class of mistake in an
   editor
+- [How to check idfkit code with pyright and `idfkit check`](../how-to/check-idfkit-code.md)
+  for which of the two catches what
